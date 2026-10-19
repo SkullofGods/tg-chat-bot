@@ -85,10 +85,10 @@ def format_wait(seconds: float) -> str:
     return f"{minutes} мин {secs} сек" if minutes else f"{secs} сек"
 
 
-async def allow(message: Message, command: str) -> bool:
+async def allow(message: Message, command: str, normal_seconds: float = GAME_COOLDOWN_SECONDS) -> bool:
     """True — можно играть. Если нельзя, иногда напоминает, сколько ждать. Использование не засчитывает."""
     chat_id, user_id = message.chat.id, message.from_user.id
-    wait = remaining(chat_id, user_id, command)
+    wait = remaining(chat_id, user_id, command, normal_seconds)
     if wait <= 0:
         return True
     key = (chat_id, user_id, command)

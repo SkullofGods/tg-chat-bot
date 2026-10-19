@@ -355,6 +355,18 @@ _SCHEMA = [
     "CREATE INDEX IF NOT EXISTS mp_tables_turn ON mp_tables (turn_until) WHERE status = 'playing'",
     "CREATE INDEX IF NOT EXISTS bank_deposits_user ON bank_deposits (chat_id, user_id, status)",
     "CREATE INDEX IF NOT EXISTS bank_deposits_due ON bank_deposits (ends_at) WHERE status = 'active'",
+    # Журнал последних сообщений для /svodka: хранится неделю, потом стирается (svodka.py)
+    """CREATE TABLE IF NOT EXISTS chat_log (
+        chat_id    INTEGER NOT NULL,
+        message_id INTEGER NOT NULL,
+        user_id    INTEGER NOT NULL,
+        sent_at    INTEGER NOT NULL,
+        kind       TEXT NOT NULL,
+        text       TEXT NOT NULL DEFAULT '',
+        reply_to   INTEGER,
+        PRIMARY KEY (chat_id, message_id)
+    ) WITHOUT ROWID""",
+    "CREATE INDEX IF NOT EXISTS chat_log_by_time ON chat_log (chat_id, sent_at)",
 ]
 
 START_BALANCE = 1000  # таджикоинов у каждого на старте
@@ -794,8 +806,10 @@ class Database:
         caps: bool = False,
         phrase: Optional[str] = None,
         sticker_ids: Optional[tuple[str, str]] = None,
+        log: Optional[tuple[int, int, str, str, Optional[int]]] = None,
     ):
-        """Всё, что бот узнаёт из одного сообщения, — одной транзакцией."""
+        """Всё, что бот узнаёт из одного сообщения, — одной транзакцией.
+        log — строка журнала для /svodka: (message_id, unix-время, вид, текст, на какое сообщение ответ)."""
         now = utcnow_iso()
         with self._tx() as c:
             c.execute(
@@ -836,6 +850,16 @@ class Database:
                     "ON CONFLICT(chat_id, file_unique_id) DO UPDATE SET uses = uses + 1, file_id = excluded.file_id",
                     (chat_id, file_unique_id, file_id),
                 )
+            if log:
+                c.execute(
+                    "INSERT OR IGNORE INTO chat_log (chat_id, message_id, user_id, sent_at, kind, text, reply_to) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (chat_id, log[0], user_id, *log[1:]),
+                )
+
+    def prune_chat_log(self, chat_id: int, older_than: int):
+        with self._tx() as c:
+            c.execute("DELETE FROM chat_log WHERE chat_id = ? AND sent_at < ?", (chat_id, older_than))
 
     def bulk_import_stats(self, chat_id: int, user_id: int, message_count: int, word_count: int,
                           words: dict[str, int], last_active: Optional[str] = None):

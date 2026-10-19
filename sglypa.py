@@ -1,9 +1,11 @@
 """Сглыпа-режим: бот иногда вставляет в беседу фразу, склеенную из сообщений самой беседы (цепи Маркова)."""
 
+import asyncio
 import logging
 import random
 import time
 from collections import defaultdict, deque
+from dataclasses import dataclass, field
 from html import escape
 
 from aiogram.types import Message
@@ -19,7 +21,13 @@ MAX_PHRASES_PER_CHAT = 20_000   # сколько последних сообще
 MAX_STICKERS_PER_CHAT = 400
 MIN_CORPUS = 50                 # пока сообщений меньше — отвечаем заготовками
 CHAIN_TTL_SECONDS = 15 * 60     # как часто пересобирать цепь из свежих сообщений
-ADDRESSED_COOLDOWN_SECONDS = 20  # защита от спама, когда бота дёргают ответами
+
+# Разговор: когда боту ответили, он болтает дальше, пока с ним разговаривают
+TALK_IDLE_SECONDS = 5 * 60      # беседа молчала столько — разговор окончен
+TALK_MAX_UNANSWERED = 2         # столько реплик бота подряд без ответа — сам больше не встревает
+TALK_CHIME_EVERY = (2, 4)       # в разговоре сам вставляет слово раз в столько сообщений
+TALK_MIN_GAP_SECONDS = 4        # не чаще реплики за столько секунд: у Telegram лимит ~20 сообщений в минуту
+TALK_MAX_WAITING = 3            # ответов в очереди не больше — лишних не копим
 
 _STRIP_CHARS = ".,!?;:…\"'«»()[]{}-—*_~`"
 END = None
@@ -104,13 +112,27 @@ _chains: dict[int, Chain] = {}
 _counters: dict[int, list[int]] = {}  # chat_id -> [сколько сообщений прошло, после скольких говорить]
 _saved: dict[int, list[int]] = defaultdict(lambda: [0, 0])  # chat_id -> [фраз, стикеров] с последней чистки
 _bot_messages: dict[int, deque] = defaultdict(lambda: deque(maxlen=100))
-_last_addressed: dict[int, float] = {}
+
+
+@dataclass
+class _Talk:
+    last_message: float = 0.0   # когда в беседе последний раз кто-то писал
+    engaged: bool = False       # боту ответили — с ним разговаривают
+    unanswered: int = 0         # реплик бота подряд, на которые никто не ответил
+    until_chime: int = 0        # через сколько сообщений встрять самому
+    last_spoke: float = 0.0
+    waiting: int = 0            # сколько ответов ждут своей очереди
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+
+
+_talks: dict[int, _Talk] = defaultdict(_Talk)
 
 
 def reset():
     _chains.clear()
     _counters.clear()
     _saved.clear()
+    _talks.clear()
 
 
 def note_saved(chat_id: int, phrase: bool, sticker: bool):
@@ -160,26 +182,63 @@ def _is_addressed(message: Message, bot_username: str) -> bool:
 
 
 async def on_group_message(message: Message):
-    """Вызывается на каждое обычное сообщение человека в беседе."""
+    """Вызывается на каждое обычное сообщение человека в беседе.
+
+    Раз в 150–200 сообщений бот говорит сам. Ответили ему (реплаем или упоминанием) — отвечает на каждый
+    ответ и сам иногда встревает, пока с ним разговаривают. Две его реплики подряд остались без ответа
+    или беседа замолчала на пять минут — разговор окончен, снова ждёт своих 150–200 сообщений."""
     chat_id = message.chat.id
     me = await bot.me()
+    talk = _talks[chat_id]
+    now = time.monotonic()
+    if now - talk.last_message > TALK_IDLE_SECONDS:
+        talk.engaged = False
+    talk.last_message = now
+
     if _is_addressed(message, me.username or ""):
-        now = time.monotonic()
-        if now - _last_addressed.get(chat_id, 0) >= ADDRESSED_COOLDOWN_SECONDS:
-            _last_addressed[chat_id] = now
-            await speak(message, addressed=True)
+        talk.engaged, talk.unanswered = True, 0
+        await _say(talk, message, addressed=True)
         return
 
     counter = _counters.setdefault(chat_id, [0, random.randint(SGLYPA_MIN_MESSAGES, SGLYPA_MAX_MESSAGES)])
     counter[0] += 1
     if counter[0] >= counter[1]:
         counter[0], counter[1] = 0, random.randint(SGLYPA_MIN_MESSAGES, SGLYPA_MAX_MESSAGES)
-        await speak(message)
+        await _say(talk, message)
+        return
+
+    if talk.engaged and talk.unanswered < TALK_MAX_UNANSWERED:
+        talk.until_chime -= 1
+        if talk.until_chime <= 0 and not talk.lock.locked():
+            await _say(talk, message, chime=True)
+
+
+async def _say(talk: _Talk, message: Message, addressed: bool = False, chime: bool = False):
+    """Реплики по очереди и не чаще раза в TALK_MIN_GAP_SECONDS, чтобы Telegram не начал их резать."""
+    if talk.waiting >= TALK_MAX_WAITING:
+        return
+    talk.waiting += 1
+    try:
+        async with talk.lock:
+            wait = talk.last_spoke + TALK_MIN_GAP_SECONDS - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            await speak(message, addressed=addressed, polls=not chime)
+            talk.last_spoke = time.monotonic()
+            talk.unanswered += 1
+            talk.until_chime = random.randint(*TALK_CHIME_EVERY)
+    finally:
+        talk.waiting -= 1
 
 
 def messages_until_next(chat_id: int) -> int | None:
     counter = _counters.get(chat_id)
     return counter[1] - counter[0] if counter else None
+
+
+def is_talking(chat_id: int) -> bool:
+    talk = _talks.get(chat_id)
+    return bool(talk and talk.engaged and time.monotonic() - talk.last_message <= TALK_IDLE_SECONDS)
 
 
 async def say_in_chat(chat_id: int):
@@ -188,7 +247,7 @@ async def say_in_chat(chat_id: int):
     _bot_messages[chat_id].append(sent.message_id)
 
 
-async def speak(message: Message, addressed: bool = False):
+async def speak(message: Message, addressed: bool = False, polls: bool = True):
     chat_id = message.chat.id
     try:
         roll = random.random()
@@ -198,7 +257,7 @@ async def speak(message: Message, addressed: bool = False):
                 sent = await message.reply_sticker(sticker)
                 _bot_messages[chat_id].append(sent.message_id)
                 return
-        if not addressed and roll < 0.13 and await _send_poll(message):
+        if not addressed and polls and roll < 0.13 and await _send_poll(message):
             return
         phrase = generate_phrase(chat_id, seed_text=message.text or message.caption or "")
         sent = await message.reply(escape(phrase, quote=False))

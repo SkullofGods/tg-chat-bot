@@ -72,6 +72,7 @@ def _panel_text() -> str:
         lines.append(
             f"🐸 Сглыпа: фраз в памяти {fmt_num(db.count_phrases(main_chat))}"
             + (f" · до реплики {until} сообщ." if until is not None else "")
+            + (" · сейчас с кем-то болтает" if sglypa.is_talking(main_chat) else "")
         )
         winner = db.get_tajik_of_day(main_chat, local_today())
         lines.append(f"🇹🇯 Таджик дня: {members.display_name(winner) if winner else 'ещё не выбран'}")

@@ -107,7 +107,8 @@ _ENDINGS = sorted(
 )
 
 
-def _stem(word: str) -> str:
+def word_stem(word: str) -> str:
+    """Грубая основа слова: «шаурму» и «шаурмы» → «шаурм»."""
     for ending in _ENDINGS:
         if word.endswith(ending) and len(word) - len(ending) >= 3:
             return word[: -len(ending)]
@@ -136,7 +137,7 @@ def distinctive_words(user_words: dict[str, int], chat_words: dict[str, int], li
     scored.sort(reverse=True)
     result, stems = [], set()
     for _, word in scored:
-        stem = _stem(word)
+        stem = word_stem(word)
         if stem in stems:
             continue
         stems.add(stem)

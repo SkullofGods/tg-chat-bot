@@ -46,6 +46,7 @@ GROUP_COMMANDS = [
     BotCommand(command="dnd", description="🐉 Случайный ивент из D&D"),
     BotCommand(command="who", description="🔮 Кто из нас...? Вопрос пиши после команды"),
     BotCommand(command="stats", description="📊 Статистика беседы или участника (reply / @username / я)"),
+    BotCommand(command="svodka", description="📰 О чём говорили за последние часы (/svodka 12)"),
     BotCommand(command="forbes", description="🏦 Самые богатые"),
     BotCommand(command="casinostat", description="🎰 Статистика в казино (reply / @username)"),
     BotCommand(command="give", description="🤝 Перевести таджикоины (ответом на сообщение)"),
@@ -66,7 +67,11 @@ async def setup_commands():
     await bot.delete_my_commands(scope=BotCommandScopeDefault())
     await bot.set_my_commands(GROUP_COMMANDS, scope=BotCommandScopeAllGroupChats())
     start = BotCommand(command="start", description="Кто я такой")
-    private = [start, BotCommand(command="casino", description="🎰 Открыть казино")]
+    private = [
+        start,
+        BotCommand(command="casino", description="🎰 Открыть казино"),
+        BotCommand(command="svodka", description="📰 Тихо узнать, о чём говорили в беседе"),
+    ]
     await bot.set_my_commands(private, scope=BotCommandScopeAllPrivateChats())
     if BACKUP_CHAT_ID is not None:
         await bot.set_my_commands(

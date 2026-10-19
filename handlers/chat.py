@@ -1,4 +1,4 @@
-"""Все обычные сообщения в беседе: статистика, анкеты, сглыпа."""
+"""Все обычные сообщения в беседе: статистика, журнал для /svodka, анкеты, сглыпа."""
 
 from aiogram import F, Router
 from aiogram.types import Message
@@ -6,6 +6,7 @@ from aiogram.types import Message
 import members
 import multiplayer
 import sglypa
+import svodka
 import texts
 from config import LOCAL_TZ
 from loader import db
@@ -57,8 +58,11 @@ def _record(message: Message, text: str, allow_phrase: bool):
         caps=len(letters) >= 5 and all(c.isupper() for c in letters),
         phrase=phrase,
         sticker_ids=sticker_ids,
+        log=svodka.log_entry(message) if allow_phrase else None,
     )
     sglypa.note_saved(message.chat.id, phrase=bool(phrase), sticker=bool(sticker_ids))
+    if allow_phrase:
+        svodka.note_logged(message.chat.id)
 
 
 @router.message()

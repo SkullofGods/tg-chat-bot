@@ -1,6 +1,8 @@
 from aiogram import Router
 
-from . import casino, chat, countdown, debug, donations, family, fun, profile, service, shop, stats, tajik_day
+from . import (
+    casino, chat, countdown, debug, donations, family, fun, profile, service, shop, stats, svodka, tajik_day,
+)
 
 
 def build_router() -> Router:
@@ -18,6 +20,7 @@ def build_router() -> Router:
         shop.router,
         tajik_day.router,
         stats.router,
+        svodka.router,
         chat.router,
     )
     return router
