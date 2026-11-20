@@ -254,7 +254,7 @@ async def speak(message: Message, addressed: bool = False, polls: bool = True):
     try:
         text = message.text or message.caption or ""
         phrase = None
-        if sglypa_ai.OPENROUTER_API_KEY and random.random() < AI_REPLY_CHANCE:
+        if sglypa_ai.enabled() and random.random() < AI_REPLY_CHANCE:
             reply = message.reply_to_message
             previous = reply.text if reply and reply.message_id in _bot_messages[chat_id] else ""
             phrase = await sglypa_ai.generate_reply(text or f"[Вложение: {message.content_type}]", previous or "")

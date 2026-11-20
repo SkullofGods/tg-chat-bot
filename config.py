@@ -110,6 +110,7 @@ SPAM_DAY_COOLDOWN_SECONDS: int = _int_env("SPAM_DAY_COOLDOWN_SECONDS", 5)
 SGLYPA_MIN_MESSAGES: int = max(1, _int_env("SGLYPA_MIN_MESSAGES", 150))
 SGLYPA_MAX_MESSAGES: int = max(SGLYPA_MIN_MESSAGES, _int_env("SGLYPA_MAX_MESSAGES", 200))
 OPENROUTER_API_KEY: str = os.getenv("OPENROUTER_API_KEY", "").strip()
+GROQ_API_KEY: str = os.getenv("GROQ_API_KEY", "").strip()
 
 # Экспорт истории чата из Telegram Desktop (JSON)
 HISTORY_FILE: str = os.getenv("HISTORY_FILE", "result.json")
