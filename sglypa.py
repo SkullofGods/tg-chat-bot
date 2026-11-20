@@ -10,6 +10,7 @@ from html import escape
 
 from aiogram.types import Message
 
+import sglypa_ai
 import texts
 from config import SGLYPA_MAX_MESSAGES, SGLYPA_MIN_MESSAGES
 from loader import bot, db
@@ -28,6 +29,7 @@ TALK_MAX_UNANSWERED = 2         # столько реплик бота подр�
 TALK_CHIME_EVERY = (2, 4)       # в разговоре сам вставляет слово раз в столько сообщений
 TALK_MIN_GAP_SECONDS = 4        # не чаще реплики за столько секунд: у Telegram лимит ~20 сообщений в минуту
 TALK_MAX_WAITING = 3            # ответов в очереди не больше — лишних не копим
+AI_REPLY_CHANCE = 0.8
 
 _STRIP_CHARS = ".,!?;:…\"'«»()[]{}-—*_~`"
 END = None
@@ -250,16 +252,23 @@ async def say_in_chat(chat_id: int):
 async def speak(message: Message, addressed: bool = False, polls: bool = True):
     chat_id = message.chat.id
     try:
-        roll = random.random()
-        if not addressed and roll < 0.08:
-            sticker = db.random_sticker(chat_id)
-            if sticker:
-                sent = await message.reply_sticker(sticker)
-                _bot_messages[chat_id].append(sent.message_id)
+        text = message.text or message.caption or ""
+        phrase = None
+        if sglypa_ai.OPENROUTER_API_KEY and random.random() < AI_REPLY_CHANCE:
+            reply = message.reply_to_message
+            previous = reply.text if reply and reply.message_id in _bot_messages[chat_id] else ""
+            phrase = await sglypa_ai.generate_reply(text or f"[Вложение: {message.content_type}]", previous or "")
+        if not phrase:
+            roll = random.random()
+            if not addressed and roll < 0.08:
+                sticker = db.random_sticker(chat_id)
+                if sticker:
+                    sent = await message.reply_sticker(sticker)
+                    _bot_messages[chat_id].append(sent.message_id)
+                    return
+            if not addressed and polls and roll < 0.13 and await _send_poll(message):
                 return
-        if not addressed and polls and roll < 0.13 and await _send_poll(message):
-            return
-        phrase = generate_phrase(chat_id, seed_text=message.text or message.caption or "")
+            phrase = generate_phrase(chat_id, seed_text=text)
         sent = await message.reply(escape(phrase, quote=False))
         _bot_messages[chat_id].append(sent.message_id)
     except Exception:
