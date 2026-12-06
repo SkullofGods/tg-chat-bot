@@ -5,6 +5,7 @@
 ссылки на приложение (g1003706796442 → -1003706796442), без него — главная беседа.
 """
 
+import hmac
 import json
 import logging
 import time
@@ -15,6 +16,7 @@ from aiogram.types import User
 from aiogram.utils.web_app import safe_parse_webapp_init_data
 
 import achievements
+from character_cards import CARDS, HIDDEN_CARD_IDS
 import casino_arcade as arcade
 import casino_bank as bank
 import casino_bum as bum
@@ -47,10 +49,17 @@ def start_param_for(chat_id: int) -> str:
     return f"g{abs(chat_id)}"
 
 
-def app_link(bot_username: str, chat_id: int) -> str:
+def _cards_param(chat_id: int) -> str:
+    prefix = f"cards_{start_param_for(chat_id)}"
+    signature = hmac.digest(BOT_TOKEN.encode(), prefix.encode(), "sha256").hex()[:24]
+    return f"{prefix}_{signature}"
+
+
+def app_link(bot_username: str, chat_id: int, *, cards: bool = False) -> str:
     """Ссылка, которая открывает казино прямо из беседы. Без CASINO_APP_NAME — «главное» мини-приложение бота."""
     path = f"{bot_username}/{CASINO_APP_NAME}" if CASINO_APP_NAME else bot_username
-    return f"https://t.me/{path}?startapp={start_param_for(chat_id)}"
+    param = _cards_param(chat_id) if cards else start_param_for(chat_id)
+    return f"https://t.me/{path}?startapp={param}"
 
 
 def _chat_from_start_param(start_param: str | None) -> int:
@@ -91,7 +100,14 @@ async def _player(request: web.Request) -> tuple[int, int]:
         ))
         user_id, start_param = user.id, data.start_param
 
-    chat_id = _chat_from_start_param(start_param)
+    if start_param and start_param.startswith("cards_"):
+        _, _, suffix = start_param.partition("_")
+        chat_id = _chat_from_start_param(suffix.partition("_")[0])
+        if start_param != _cards_param(chat_id):
+            raise engine.GameError("Открой карточки кнопкой из /cards", 403)
+        request["cards"] = True
+    else:
+        chat_id = _chat_from_start_param(start_param)
     key = (chat_id, user_id)
     if time.monotonic() - _member_checked.get(key, -MEMBER_CACHE_SECONDS) >= MEMBER_CACHE_SECONDS:
         if db.member_status(chat_id, user_id) is not True and await members.check_member(chat_id, user_id) is not True:
@@ -147,7 +163,7 @@ def _needs_check(request: web.Request, player: tuple[int, int]) -> bool:
 async def _awards(request: web.Request, handler):
     response = await handler(request)
     player = request.get("player")
-    if player is None or response.status != 200 or response.content_type != "application/json":
+    if request.path.endswith("/api/cards") or player is None or response.status != 200 or response.content_type != "application/json":
         return response
     if not _needs_check(request, player):
         return response
@@ -173,6 +189,23 @@ async def _awards(request: web.Request, handler):
 
 
 # ── API ───────────────────────────────────────────────────────────────────────
+
+
+async def api_cards(request: web.Request) -> web.Response:
+    chat_id, _ = await _player(request)
+    if not request.get("cards"):
+        raise engine.GameError("Открой карточки кнопкой из /cards", 403)
+    cards = []
+    for row in db.get_card_members(chat_id):
+        uid = row["user_id"]
+        if uid in HIDDEN_CARD_IDS:
+            continue
+        profile = CARDS.get(uid) or {"name": members.plain_name(uid, row)}
+        cards.append(dict(profile, anketa=row["anketa"]))
+    cards.sort(key=lambda card: card["name"].casefold())
+    response = _json({"cards": cards})
+    response.headers["Cache-Control"] = "no-store"
+    return response
 
 
 async def api_state(request: web.Request) -> web.Response:
@@ -456,6 +489,9 @@ def build_app() -> web.Application:
     async def health(_: web.Request) -> web.Response:
         return web.Response(text="ok")
 
+    async def cards_page(_: web.Request) -> web.Response:
+        return web.FileResponse(APP_DIR / "cards.html", headers={"Cache-Control": "no-cache"})
+
     async def casino_redirect(_: web.Request) -> web.Response:
         raise web.HTTPFound("/casino/")
 
@@ -463,6 +499,9 @@ def build_app() -> web.Application:
     app.router.add_get("/casino", casino_redirect)
     for prefix in ("", "/casino"):  # приложение открывается и с корня домена, и с /casino/
         app.router.add_get(f"{prefix}/", index)
+        app.router.add_get(f"{prefix}/cards", cards_page)
+        app.router.add_static(f"{prefix}/card-art/", APP_DIR / "card-art")
+        app.router.add_post(f"{prefix}/api/cards", api_cards)
         app.router.add_post(f"{prefix}/api/state", api_state)
         app.router.add_post(f"{prefix}/api/bonus", api_bonus)
         app.router.add_post(f"{prefix}/api/slots", api_slots)

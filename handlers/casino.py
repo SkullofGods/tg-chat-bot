@@ -86,6 +86,20 @@ async def cmd_casino(message: Message):
     await message.reply(texts.CASINO_TEXT, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
 
 
+@router.message(Command("cards", "characters"))
+async def cmd_cards(message: Message):
+    if not WEBAPP_URL:
+        await message.reply(texts.CASINO_NOT_READY)
+        return
+    chat_id = message.chat.id if members.is_group(message.chat) else db.get_main_chat()
+    if chat_id is None:
+        await message.reply("Сначала вызови /cards в беседе.")
+        return
+    me = await bot.me()
+    button = InlineKeyboardButton(text="Открыть карточки", url=webserver.app_link(me.username, chat_id, cards=True))
+    await message.reply("Люди нашей беседы", reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
+
+
 @router.message(Command("forbes", "форбс", "богачи"))
 async def cmd_forbes(message: Message):
     if not await _group_only(message):

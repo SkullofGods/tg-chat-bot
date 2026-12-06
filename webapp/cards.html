@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#131116">
+  <title>Люди беседы</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box }
+    :root { color-scheme: dark; background: #131116; color: #f5eddf; font: 17px/1.6 system-ui, sans-serif; --gold: #e0c599; --rule: #554847 }
+    body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse 85% 600px at 22% 0, #36232b, transparent), #131116 }
+    main { max-width: 1000px; margin: auto; padding: max(20px, env(safe-area-inset-top)) clamp(14px, 4vw, 42px) max(40px, env(safe-area-inset-bottom)) }
+    h1, h2, blockquote, .name { font-family: 'Spectral', Georgia, serif; font-weight: 500; line-height: 1.1 }
+    h1 { font-size: clamp(44px, 8vw, 80px); letter-spacing: -.045em; margin: 16px 0 26px }
+    #list h1 { display: flex; align-items: center; gap: 24px }
+    #list h1::after { content: ''; height: 3px; flex: 1; border-block: 1px solid var(--rule) }
+    h2 { margin: 0 0 12px; font-size: clamp(27px, 4vw, 38px); text-wrap: balance }
+    p { margin: 0 0 1em }
+    button { color: inherit; font: inherit; cursor: pointer }
+    button:focus-visible, summary:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px }
+    .roster { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 2.4vw, 20px) }
+    @media (min-width: 650px) { .roster { grid-template-columns: repeat(3, minmax(0, 1fr)) } }
+    .choice { min-width: 0; display: grid; position: relative; isolation: isolate; text-align: left; padding: 0; overflow: hidden; border: 1px solid #78635a; border-radius: 3px; background: #241f27; background-image: linear-gradient(0deg, #121017 2%, #19131acc 42%, #19131a6b), var(--scene, none); background-size: cover; background-position: center; box-shadow: 0 8px 20px #0807094d }
+    .choice::after, .opening::after { content: ''; position: absolute; inset: 6px; border: 1px solid #e7d5ab45; pointer-events: none; z-index: 3 }
+    .choice img, .initial, .label { grid-area: 1/1 }
+    .choice img { width: 100%; aspect-ratio: 4/5; object-fit: contain; object-position: top center; padding: 12px 5px 0; align-self: start }
+    .initial { width: 100%; aspect-ratio: 4/5; display: grid; place-items: center; font: 64px Georgia, serif; color: var(--gold) }
+    .label, .detail h1 { overflow-wrap: anywhere }
+    .label { align-self: end; position: relative; padding: 42px clamp(13px, 2vw, 22px) 17px; background: linear-gradient(transparent, #151217ed 40%, #151217) }
+    .name { display: block; font-size: clamp(24px, 4.5vw, 38px); color: #fff5e4 }
+    .role { display: block; font-size: 13px; line-height: 1.35; color: #e7d1ae; margin-top: 6px }
+    .back, #retry { padding: 8px 0; min-height: 44px; color: var(--gold); border: 0; background: transparent; text-decoration: underline; text-underline-offset: 5px }
+    .opening { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: flex-end; margin: 8px 0 0; min-height: clamp(320px, 48vw, 475px); border: 1px solid #897462; background: #231e25 }
+    .scenery, .opening::before { position: absolute; inset: 0; pointer-events: none }
+    .scenery { z-index: -2; background: var(--scene, none) center/cover; opacity: .8 }
+    .opening::before { content: ''; z-index: -1; background: linear-gradient(90deg, #151018de 4%, transparent 82%), radial-gradient(ellipse at 77% 35%, transparent 12%, var(--ink) 170%) }
+    .opening::after { border-color: #e7d5ab4f; background: linear-gradient(var(--gold),var(--gold)) top left / 32px 2px, linear-gradient(var(--gold),var(--gold)) top left / 2px 32px, linear-gradient(var(--gold),var(--gold)) bottom right / 32px 2px, linear-gradient(var(--gold),var(--gold)) bottom right / 2px 32px; background-repeat: no-repeat }
+    .scenery::after { content: ''; position: absolute; inset: 0; opacity: 0; background: linear-gradient(112deg, transparent 34%, #ffe3a927 44%, #fff2ca5c 46%, transparent 53%) }
+    #portrait { position: absolute; inset: 3% 0 0 auto; width: 58%; height: 97%; object-fit: contain; object-position: bottom; filter: drop-shadow(-9px 8px 15px #080609aa) }
+    .billing { position: relative; z-index: 1; padding: 65px clamp(20px, 5vw, 52px) clamp(22px, 4vw, 46px); width: 100%; background: linear-gradient(0deg,#151117fa 0%,#19131ac4 42%,transparent); text-shadow: 0 2px 10px #080608 }
+    .subtitle { font-size: clamp(11px, 1.6vw, 14px); letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--gold); margin: 0 0 8px }
+    .detail h1 { font-size: clamp(46px, 8vw, 90px); margin: 0; line-height: 1.03; color: #fff4df; text-wrap: balance }
+    .entrance-line { color: #f1ded1; font: italic clamp(17px, 2.5vw, 24px)/1.3 Georgia, serif; margin: 12px 0 0 }
+    html.in-splash { overflow: hidden; overscroll-behavior: none }
+    #splash { position: fixed; inset: 0; z-index: 10; overflow: hidden; isolation: isolate; background: #131116; cursor: pointer; touch-action: manipulation }
+    .splash-location { position: absolute; inset: 0; background: var(--scene, none) center / cover }
+    .splash-light { position: absolute; inset: 0; background: radial-gradient(ellipse at 67% 36%, transparent 13%, #12101b9c 70%), linear-gradient(115deg, #19121bdf 3%, transparent 55%, var(--ink) 150%) }
+    .splash-orbit { position: absolute; left: 67%; top: 43%; width: min(72vw, 78vh); aspect-ratio: 1; translate: -50% -50%; border: 1px solid #ffdb9b75; border-radius: 50%; outline: 1px dashed #ffe5aa60; outline-offset: 8px; box-shadow: 0 0 48px #ecc57722, inset 0 0 36px #ecc57715 }
+    .splash-orbit::after { content: ''; position: absolute; inset: 13%; border: 1px solid #fff1b747; transform: rotate(45deg) }
+    #splash-art { position: absolute; bottom: 0; right: 3%; width: 65%; height: 95%; object-fit: contain; object-position: center bottom; filter: drop-shadow(-12px 4px 22px #110d17aa) }
+    .splash-shade { position: absolute; inset: 0; background: linear-gradient(0deg,#100d15 1%,#100d1599 23%,transparent 52%) }
+    .splash-copy { position: absolute; inset: auto max(6vw,env(safe-area-inset-right)) max(8%,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left)); text-shadow: 0 3px 20px #070408 }
+    .splash-copy::before { content: ''; display: block; width: min(240px, 44%); height: 2px; margin-bottom: 16px; background: linear-gradient(90deg,var(--gold),transparent); transform-origin: left }
+    .splash-name { margin: 0; max-width: 100%; font: 500 clamp(46px,min(10vw,17vh),156px)/.99 'Spectral',Georgia,serif; letter-spacing: -.05em; color: #fff4df; overflow-wrap: anywhere; text-wrap: balance }
+    #splash-skip { position: absolute; top: max(14px, env(safe-area-inset-top), var(--tg-content-safe-area-inset-top,0px)); right: max(14px,env(safe-area-inset-right)); padding: 10px 16px; min-height: 44px; border-radius: 2em; border: 1px solid #e7d5ab80; background: #151019ce; color: #fff4df; font-size: 14px }
+    @media (max-aspect-ratio: 4/5) {
+      #splash-art { bottom: 4%; right: -7%; width: 112%; height: 86% }
+      .splash-orbit { left: 56%; width: 90vw }
+      .splash-copy { bottom: max(8%,env(safe-area-inset-bottom)) }
+    }
+    @media (max-width: 520px) { .splash-copy { --text-shift: -4vw } }
+    .intro, #stories, .facts, details { max-width: 740px; margin-inline: auto }
+    .intro { font: 500 clamp(21px, 3vw, 28px)/1.5 'Spectral', Georgia, serif; padding: clamp(24px, 4vw, 42px) 0; margin-block: 0 }
+    .story { display: flow-root; border-top: 1px solid var(--rule); padding: clamp(24px, 5vw, 46px) 0; overflow: hidden }
+    .illustration { --slide: 48px; float: right; width: 34%; height: auto; margin: 0 0 10px clamp(14px, 3vw, 28px); background: radial-gradient(ellipse at center, var(--ink), transparent 72%) }
+    .story:nth-child(odd) .illustration { --slide: -48px; float: left; margin: 0 clamp(14px, 3vw, 28px) 10px 0 }
+    .story p { line-height: 1.65 }
+    blockquote { margin: 18px 0 0; color: var(--gold); font-size: clamp(21px, 3.6vw, 29px); font-style: italic; line-height: 1.25; white-space: pre-line }
+    .facts { padding: 26px clamp(16px, 4vw, 32px); background: #262128; border-left: 3px solid var(--gold) }
+    .facts ul { padding-left: 1.2em; margin: 0 } li + li { margin-top: .7em } li::marker { color: var(--ink) }
+    details { border-block: 1px solid var(--rule); padding: 12px 0; margin-top: 24px } details p { margin-top: 12px }
+    @media (max-width: 520px) { #portrait { width: 90%; right: -4% } .illustration { width: 32% } .choice img { aspect-ratio: 3/4 } }
+    @keyframes enter-portrait { from { opacity: 0; transform: translateX(30%) scale(1.08) } to { opacity: 1; transform: none } }
+    @keyframes unveil-scene { from { opacity: .15; transform: scale(1.08) } to { opacity: .8; transform: none } }
+    @keyframes enter-name { from { opacity: 0; transform: translateX(var(--text-shift,-28px)) } to { opacity: 1; transform: none } }
+    @keyframes draw-frame { from { clip-path: inset(0 100% 0 0) } to { clip-path: inset(0) } }
+    @keyframes sweep { 0% { opacity: 0; transform: translateX(-62%) } 32% { opacity: .65 } 100% { opacity: 0; transform: translateX(65%) } }
+    @keyframes enter-art { from { opacity: .1; transform: translateX(var(--slide)) } to { opacity: 1; transform: none } }
+    @keyframes splash-pan { from { transform: scale(1.12) } to { transform: scale(1.025) } }
+    @keyframes trace-orbit { from { opacity: 0; transform: scale(.82) rotate(-24deg) } to { opacity: 1; transform: none } }
+    @media (prefers-reduced-motion: no-preference) {
+      #splash:not([hidden]) .splash-location { animation: splash-pan 2.6s ease-out both }
+      #splash:not([hidden]) .splash-orbit { animation: trace-orbit 1.5s ease-out both }
+      #splash:not([hidden]) #splash-art { animation: enter-portrait .82s cubic-bezier(.12,.81,.23,1) both }
+      #splash:not([hidden]) .splash-copy::before { animation: draw-frame .65s .16s ease-out both }
+      #splash:not([hidden]) .splash-copy > * { animation: enter-name .65s .18s ease-out both }
+      #splash:not([hidden]) #splash-name { animation-delay: .28s }
+      #splash:not([hidden]) #splash-line { animation-delay: .41s }
+      .detail:not([hidden]) #portrait { animation: enter-portrait .78s cubic-bezier(.15,.78,.25,1) both }
+      .detail:not([hidden]) .scenery { animation: unveil-scene 1.05s ease-out both }
+      .detail:not([hidden]) .scenery::after { animation: sweep .95s .04s ease-out both }
+      .detail:not([hidden]) .opening::after { animation: draw-frame .8s .08s ease-out both }
+      .detail:not([hidden]) .billing > * { animation: enter-name .55s .1s ease-out both }
+      .detail:not([hidden]) .billing h1 { animation-delay: .19s }
+      .detail:not([hidden]) .entrance-line { animation-delay: .32s }
+      .story.revealed .illustration { animation: enter-art .65s cubic-bezier(.17,.8,.28,1) both }
+      @media (hover: hover) { .choice img { transition: transform .32s ease-out } .choice:hover img { transform: scale(1.045) } }
+    }
+    summary { cursor: pointer; font-weight: 600 } details p { white-space: pre-wrap; overflow-wrap: anywhere }
+    [hidden] { display: none !important }
+  </style>
+</head>
+<body><main>
+  <section id="list"><h1>Люди беседы</h1><p id="status" role="status">Загружаем карточки…</p><button id="retry" hidden>Попробовать ещё раз</button><div class="roster" id="roster"></div></section>
+  <article id="detail" class="detail" hidden>
+    <button class="back" id="back">← К участникам</button>
+    <header class="opening"><div class="scenery" aria-hidden="true"></div><img id="portrait" alt=""><div class="billing"><p class="subtitle" id="title"></p><h1 id="person" tabindex="-1"></h1><p class="entrance-line" id="line"></p></div></header>
+    <p class="intro" id="intro"></p>
+    <div id="stories"></div>
+    <section class="facts" id="fact-section"><h2>Коротко о главном</h2><ul id="facts"></ul></section>
+    <details id="profile"><summary>Анкета из бота</summary><p id="anketa"></p></details>
+  </article>
+</main>
+<div id="splash" role="dialog" aria-modal="true" aria-labelledby="splash-name" hidden>
+  <div class="splash-location" aria-hidden="true"></div><div class="splash-light" aria-hidden="true"></div><div class="splash-orbit" aria-hidden="true"></div>
+  <img id="splash-art" alt=""><div class="splash-shade" aria-hidden="true"></div>
+  <div class="splash-copy"><p class="subtitle" id="splash-title"></p><p class="splash-name" id="splash-name"></p><p class="entrance-line" id="splash-line"></p></div>
+  <button id="splash-skip" type="button">Пропустить</button>
+</div>
+<script>
+  const tg = window.Telegram?.WebApp;
+  const $ = id => document.getElementById(id);
+  const art = key => `./card-art/${key}.webp`;
+  let lastChoice;
+  const splash = $('splash');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let splashTimer;
+  let settleAnimation;
+  let movingLayers = [];
+
+  function closeSplash() {
+    clearTimeout(splashTimer);
+    if (settleAnimation) {
+      settleAnimation.onfinish = null;
+      settleAnimation.cancel();
+      settleAnimation = null;
+    }
+    movingLayers.forEach(animation => animation.cancel());
+    movingLayers = [];
+    splash.hidden = true;
+    document.querySelector('main').inert = false;
+    document.documentElement.classList.remove('in-splash');
+  }
+
+  function finishSplash(skip = false) {
+    if (splash.hidden) return;
+    clearTimeout(splashTimer);
+    if (skip || reducedMotion.matches || !splash.animate) {
+      closeSplash();
+      $('person').focus({preventScroll: true});
+      return;
+    }
+    if (settleAnimation) return;
+    const target = document.querySelector('.opening').getBoundingClientRect();
+    const view = splash.getBoundingClientRect();
+    const end = `inset(${target.top}px ${view.right-target.right}px ${Math.max(0,view.bottom-target.bottom)}px ${target.left}px)`;
+    const timing = {duration: 540, easing: 'cubic-bezier(.48,.03,.22,1)', fill: 'forwards'};
+    const layers = [['splash-art', 'portrait'], ['splash-name', 'person'], ['splash-title', 'title'], ['splash-line', 'line']];
+    for (const [sourceId, targetId] of layers) {
+      const source = $(sourceId);
+      const from = source.getBoundingClientRect();
+      const to = $(targetId).getBoundingClientRect();
+      if (!from.height || !to.height) continue;
+      const scale = to.height / from.height;
+      const x = sourceId === 'splash-art' ? to.left - from.left + (to.width - from.width * scale) / 2 : to.left - from.left;
+      movingLayers.push(source.animate([
+        {transform: 'none', transformOrigin: 'top left'},
+        {transform: `translate(${x}px, ${to.top-from.top}px) scale(${scale})`, transformOrigin: 'top left'},
+      ], timing));
+    }
+    // Стягиваем окно к реальной шапке под ним. В конце уже виден обычный портрет.
+    settleAnimation = splash.animate([
+      {clipPath: 'inset(0)', opacity: 1},
+      {clipPath: end, opacity: 0},
+    ], timing);
+    settleAnimation.onfinish = () => finishSplash(true);
+  }
+
+  function startSplash(card) {
+    closeSplash();
+    if (reducedMotion.matches || !card.portrait) return;
+    setPalette(splash, card);
+    $('splash-art').src = art(card.splash_portrait || card.portrait);
+    $('splash-name').textContent = card.name;
+    $('splash-title').textContent = card.title || '';
+    $('splash-line').textContent = card.line ? `«${card.line}»` : '';
+    splash.hidden = false;
+    document.documentElement.classList.add('in-splash');
+    document.querySelector('main').inert = true;
+    $('splash-skip').focus({preventScroll: true});
+    splashTimer = setTimeout(finishSplash, 2250);
+  }
+  splash.onclick = () => finishSplash(true);
+  splash.onkeydown = event => {
+    if (event.key === 'Escape') { event.preventDefault(); finishSplash(true); }
+    if (event.key === 'Tab') { event.preventDefault(); $('splash-skip').focus(); }
+  };
+  const storyObserver = 'IntersectionObserver' in window ? new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('revealed');
+        storyObserver.unobserve(entry.target);
+      }
+    }
+  }) : null;
+
+  function setPalette(element, card) {
+    element.style.setProperty('--ink', card.accent || '#495548');
+    element.style.setProperty('--scene', card.scene ? `url("${art('scene_' + card.scene)}")` : 'none');
+  }
+  function showList() {
+    closeSplash();
+    storyObserver?.disconnect();
+    $('detail').hidden = true;
+    $('list').hidden = false;
+    tg?.BackButton?.hide();
+    lastChoice?.focus();
+  }
+  function story(section) {
+    const node = document.createElement('section');
+    node.className = 'story';
+    if (section.image) {
+      const image = document.createElement('img');
+      image.className = 'illustration';
+      image.alt = '';
+      image.src = art(section.image);
+      node.append(image);
+    }
+    const heading = document.createElement('h2');
+    heading.textContent = section.heading;
+    const text = document.createElement('p');
+    text.textContent = section.text;
+    node.append(heading, text);
+    if (section.quote) {
+      const quote = document.createElement('blockquote');
+      quote.textContent = `«${section.quote}»`;
+      node.append(quote);
+    }
+    return node;
+  }
+  function openCard(card, choice) {
+    lastChoice = choice;
+    $('list').hidden = true;
+    $('detail').hidden = false;
+    setPalette($('detail'), card);
+    $('person').textContent = card.name;
+    $('title').textContent = card.title || '';
+    $('title').hidden = !card.title;
+    $('line').textContent = card.line ? `«${card.line}»` : '';
+    $('line').hidden = !card.line;
+    $('portrait').hidden = !card.portrait;
+    if (card.portrait) $('portrait').src = art(card.portrait);
+    $('intro').textContent = card.intro || (card.anketa ? '' : 'Анкета пока не заполнена.');
+    $('stories').replaceChildren(...(card.sections || []).map(story));
+    for (const section of $('stories').children) storyObserver?.observe(section);
+    $('profile').open = !card.intro;
+    $('profile').hidden = !card.anketa;
+    $('anketa').textContent = card.anketa || '';
+    $('fact-section').hidden = !card.facts?.length;
+    $('facts').replaceChildren(...(card.facts || []).map(fact => {
+      const li = document.createElement('li'); li.textContent = fact; return li;
+    }));
+    tg?.BackButton?.show();
+    $('person').focus({preventScroll: true});
+    window.scrollTo(0, 0);
+    tg?.expand?.();
+    startSplash(card);
+  }
+  function choice(card) {
+    const button = document.createElement('button'); button.className = 'choice';
+    setPalette(button, card);
+    if (card.portrait) {
+      const image = document.createElement('img'); image.loading = 'lazy'; image.src = art(card.portrait); image.alt = '';
+      button.append(image);
+    } else {
+      const initial = document.createElement('span'); initial.className = 'initial'; initial.setAttribute('aria-hidden', 'true');
+      initial.textContent = Array.from(card.name)[0]; button.append(initial);
+    }
+    const label = document.createElement('span'); label.className = 'label';
+    const name = document.createElement('span'); name.className = 'name'; name.textContent = card.name;
+    label.append(name);
+    if (card.title) {
+      const role = document.createElement('span'); role.className = 'role'; role.textContent = card.title; label.append(role);
+    }
+    button.append(label);
+    button.onclick = () => openCard(card, button);
+    return button;
+  }
+  async function load() {
+    $('retry').hidden = true;
+    $('status').textContent = 'Загружаем карточки…';
+    const initData = tg?.initData || new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';
+    try {
+      const response = await fetch('./api/cards', {method: 'POST', headers: {'X-Init-Data': initData}});
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'Не удалось открыть карточки.');
+      $('roster').replaceChildren(...data.cards.map(choice));
+      $('status').hidden = true;
+    } catch (error) {
+      $('status').textContent = error.message;
+      $('retry').hidden = false;
+    }
+  }
+  $('retry').onclick = load;
+  $('back').onclick = showList;
+  tg?.BackButton?.onClick(() => splash.hidden ? showList() : finishSplash(true));
+  tg?.ready();
+  load();
+</script></body></html>

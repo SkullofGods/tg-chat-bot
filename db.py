@@ -775,6 +775,17 @@ class Database:
         ).fetchall()
         return [dict(r) for r in rows]
 
+    def get_card_members(self, chat_id: int) -> list[dict]:
+        rows = self.conn.execute(
+            """SELECT u.user_id, u.full_name, u.username, n.nickname, a.text AS anketa
+               FROM chat_members cm JOIN users u ON u.user_id = cm.user_id
+               LEFT JOIN nicknames n ON n.user_id = u.user_id
+               LEFT JOIN anketas a ON a.user_id = u.user_id
+               WHERE cm.chat_id = ? AND cm.is_member = 1 AND COALESCE(u.is_bot, 0) = 0""",
+            (chat_id,),
+        ).fetchall()
+        return [dict(row) for row in rows]
+
     def get_member_candidates(self, chat_id: int) -> list[dict]:
         """Живые участники чата (не боты), о которых бот что-то знает."""
         rows = self.conn.execute(

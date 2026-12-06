@@ -42,6 +42,7 @@ GROUP_COMMANDS = [
     BotCommand(command="tajik", description="🇹🇯 Таджик дня"),
     BotCommand(command="tadjikistan", description="Случайный таджикистан-ивент"),
     BotCommand(command="casino", description="🎰 Казино «Золотой казан»"),
+    BotCommand(command="cards", description="Познакомиться с участниками беседы"),
     BotCommand(command="d20", description="Бросок d20 — проверка на успех"),
     BotCommand(command="dnd", description="🐉 Случайный ивент из D&D"),
     BotCommand(command="who", description="🔮 Кто из нас...? Вопрос пиши после команды"),
@@ -70,6 +71,7 @@ async def setup_commands():
     private = [
         start,
         BotCommand(command="casino", description="🎰 Открыть казино"),
+        BotCommand(command="cards", description="Познакомиться с участниками беседы"),
         BotCommand(command="svodka", description="📰 Тихо узнать, о чём говорили в беседе"),
     ]
     await bot.set_my_commands(private, scope=BotCommandScopeAllPrivateChats())

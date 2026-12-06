@@ -10,6 +10,13 @@
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0a0f0c">
   <title>Золотой казан</title>
+  <script>
+    // У кнопки персонажей тот же адрес мини-приложения. Передаём странице данные запуска Telegram.
+    const launchHash = new URLSearchParams(location.hash.slice(1));
+    const launchParam = new URLSearchParams(launchHash.get("tgWebAppData")).get("start_param") ||
+      launchHash.get("tgWebAppStartParam") || new URLSearchParams(location.search).get("tgWebAppStartParam");
+    if (launchParam?.startsWith("cards_")) location.replace("./cards" + location.search + location.hash);
+  </script>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <style>
 :root {
