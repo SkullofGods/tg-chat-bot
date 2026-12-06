@@ -23,6 +23,7 @@ import sys
 from collections import Counter, deque
 from datetime import datetime, timezone
 from pathlib import Path
+from account_transfer import OLD_ID, NEW_ID
 from typing import Any, Iterator
 
 from db import SUPERGROUP_ID_SHIFT, Database, utcnow_iso
@@ -112,14 +113,14 @@ def _message_text(msg: dict[str, Any]) -> str:
 
 def _author_id(msg: dict[str, Any]) -> int | None:
     raw = msg.get("from_id", "")
-    if isinstance(raw, int):
-        return raw
     if isinstance(raw, str) and raw.startswith("user"):
         try:
-            return int(raw[4:])
+            raw = int(raw[4:])
         except ValueError:
             return None
-    return None
+    if not isinstance(raw, int):
+        return None
+    return NEW_ID if raw == OLD_ID else raw
 
 
 def _message_time(msg: dict[str, Any]) -> str | None:

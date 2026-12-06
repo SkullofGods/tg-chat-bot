@@ -10,6 +10,7 @@ from aiogram.types import Message
 
 import backup
 import texts
+from account_transfer import NEW_ID, OLD_ID
 from config import BACKUP_CHAT_ID, LORE_GIF_KEY, OWNER_ID
 from loader import bot, db
 from textstats import count_with_word
@@ -58,7 +59,8 @@ def parse_quotes(raw: bytes, default_chat: int | None) -> tuple[int, list[tuple[
         if not (isinstance(item, list) and len(item) == 2 and isinstance(item[0], int) and not isinstance(item[0], bool)
                 and isinstance(item[1], str) and 0 < len(item[1].strip()) <= QUOTE_MAX_LENGTH):
             raise ValueError(f"кривая фраза: {str(item)[:60]}")
-        rows.append((item[0], item[1].strip()))
+        author = NEW_ID if item[0] == OLD_ID else item[0]
+        rows.append((author, item[1].strip()))
     return chat_id, rows
 
 

@@ -1,6 +1,7 @@
 import json
 import sqlite3
 import time
+import account_transfer
 from collections import Counter
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -430,7 +431,14 @@ class Database:
         conn.execute("PRAGMA synchronous=NORMAL")
         conn.execute("PRAGMA busy_timeout=5000")
         self._conn = conn
-        self._migrate()
+        try:
+            self._migrate()
+            if self.get_meta(account_transfer.TRANSFER_KEY) is None:
+                with self._tx(important=True):
+                    account_transfer.transfer_owner(conn)
+        except BaseException:
+            self.close()
+            raise
 
     def close(self):
         if self._conn is not None:

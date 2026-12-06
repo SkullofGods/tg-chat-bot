@@ -4,6 +4,7 @@ from datetime import timedelta, timezone
 from pathlib import Path
 
 from dotenv import load_dotenv
+from account_transfer import OLD_ID, NEW_ID
 
 load_dotenv()
 
@@ -40,8 +41,10 @@ DB_PATH: Path = Path(os.getenv("DATABASE_PATH") or os.getenv("DB_PATH") or _defa
 # Старое расположение базы (в корне проекта) — оттуда база один раз переедет в DB_PATH
 LEGACY_DB_PATHS: list[Path] = list(dict.fromkeys([BASE_DIR / "bot.db", Path.cwd() / "bot.db"]))
 
-# Хозяин бота: только ему доступны скрытые /debug и /say (по умолчанию — @SkullOfGods)
-OWNER_ID: int = _int_env("OWNER_ID", 384144294)
+# Старое значение могло остаться в переменных окружения хостинга после переезда.
+OWNER_ID: int = _int_env("OWNER_ID", NEW_ID)
+if OWNER_ID == OLD_ID:
+    OWNER_ID = NEW_ID
 
 # Под этим ключом в meta лежит file_id той самой гифки (см. handlers/service.py)
 LORE_GIF_KEY = "lore_gif"
@@ -53,7 +56,8 @@ def _backup_chat_id() -> int | None:
         return OWNER_ID  # по умолчанию бэкапы идут хозяину в личку
     if raw in ("0", "off", "no", "false", "нет"):
         return None
-    return _int_env("BACKUP_CHAT_ID")
+    chat_id = _int_env("BACKUP_CHAT_ID")
+    return NEW_ID if chat_id == OLD_ID else chat_id
 
 
 # Куда слать бэкапы базы. По умолчанию — личка хозяина (ему нужно один раз написать боту /start).
