@@ -289,6 +289,7 @@
   }
   async function load() {
     $('retry').hidden = true;
+    $('status').hidden = false;
     $('status').textContent = 'Загружаем карточки…';
     const initData = tg?.initData || new URLSearchParams(location.hash.slice(1)).get('tgWebAppData') || '';
     try {
@@ -296,7 +297,8 @@
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || 'Не удалось открыть карточки.');
       $('roster').replaceChildren(...data.cards.map(choice));
-      $('status').hidden = true;
+      $('status').hidden = data.cards.length > 0;
+      if (!data.cards.length) $('status').textContent = 'В этой беседе пока нет доступных карточек.';
     } catch (error) {
       $('status').textContent = error.message;
       $('retry').hidden = false;

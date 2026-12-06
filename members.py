@@ -12,6 +12,7 @@ from aiogram.exceptions import TelegramBadRequest, TelegramForbiddenError, Teleg
 from aiogram.types import Chat, ChatMemberRestricted, Message, User
 
 from config import LOCAL_TZ
+from card_roster_recovery import needs_recheck
 from db import parse_utc
 from loader import bot, db
 
@@ -143,7 +144,17 @@ def resolve_target(message: Message, args: str | None) -> tuple[int | None, str]
 # ── Участники чата ────────────────────────────────────────────────────────────
 
 
-async def check_member(chat_id: int, user_id: int) -> bool | None:
+async def _can_verify_members(chat_id: int) -> bool:
+    # Telegram гарантирует getChatMember для других пользователей только администратору.
+    try:
+        own = await bot.get_chat_member(chat_id, bot.id)
+    except Exception as e:
+        logger.warning("Не удалось проверить права бота в %s: %s", chat_id, e)
+        return False
+    return own.status in (ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR)
+
+
+async def check_member(chat_id: int, user_id: int, *, as_admin: bool = False) -> bool | None:
     """Спрашивает у Telegram, состоит ли человек в чате. None — узнать не получилось."""
     try:
         member = await bot.get_chat_member(chat_id, user_id)
@@ -151,9 +162,7 @@ async def check_member(chat_id: int, user_id: int) -> bool | None:
         await asyncio.sleep(e.retry_after)
         return None
     except TelegramBadRequest as e:
-        if any(s in str(e).lower() for s in ("user not found", "participant_id_invalid", "member not found")):
-            forget_member(chat_id, user_id)
-            return False
+        logger.debug("Telegram не вернул статус %s/%s: %s", chat_id, user_id, e)
         return None
     except Exception as e:  # сеть, бота выгнали и т.п. — не считаем человека ушедшим
         logger.debug("getChatMember %s/%s failed: %s", chat_id, user_id, e)
@@ -166,8 +175,10 @@ async def check_member(chat_id: int, user_id: int) -> bool | None:
     if present:
         db.set_member(chat_id, user_id, True, checked=True)
         _member_cache.add((chat_id, user_id))
-    else:
+    elif as_admin or await _can_verify_members(chat_id):
         forget_member(chat_id, user_id)
+    else:
+        return None
     return present
 
 
@@ -218,11 +229,14 @@ async def sync_members():
                 _member_cache.add((chat_id, admin.user.id))
                 confirmed.add(admin.user.id)
 
+        if not await _can_verify_members(chat_id):
+            logger.info("Пропускаю массовую сверку %s: права администратора не подтверждены", chat_id)
+            continue
         recently = datetime.now(timezone.utc) - timedelta(hours=6)
         for row in db.get_member_rows(chat_id):
             checked_at = parse_utc(row["checked_at"])
-            if row["user_id"] in confirmed or (checked_at and checked_at > recently):
+            if row["user_id"] in confirmed or (checked_at and checked_at > recently and not needs_recheck(chat_id, row)):
                 continue
-            await check_member(chat_id, row["user_id"])
+            await check_member(chat_id, row["user_id"], as_admin=True)
             await asyncio.sleep(0.3)
     logger.info("Сверка участников чатов завершена")

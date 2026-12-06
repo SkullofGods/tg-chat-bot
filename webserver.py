@@ -17,6 +17,7 @@ from aiogram.utils.web_app import safe_parse_webapp_init_data
 
 import achievements
 from character_cards import CARDS, HIDDEN_CARD_IDS
+import card_roster_recovery
 import casino_arcade as arcade
 import casino_bank as bank
 import casino_bum as bum
@@ -200,8 +201,17 @@ async def api_cards(request: web.Request) -> web.Response:
         uid = row["user_id"]
         if uid in HIDDEN_CARD_IDS:
             continue
-        profile = CARDS.get(uid) or {"name": members.plain_name(uid, row)}
+        profile = CARDS.get(uid)
+        if profile is None:
+            if not any(row.get(key) for key in ("full_name", "username", "nickname")):
+                continue  # у удалённого аккаунта Telegram может очистить и имя, и флаг is_bot
+            profile = {"name": members.plain_name(uid, row)}
         cards.append(dict(profile, anketa=row["anketa"]))
+    if chat_id == card_roster_recovery.CHAT_ID:
+        for row in db.get_member_rows(chat_id):
+            uid = row["user_id"]
+            if card_roster_recovery.needs_recheck(chat_id, row) and uid in CARDS and uid not in HIDDEN_CARD_IDS:
+                cards.append(dict(CARDS[uid], anketa=None))
     cards.sort(key=lambda card: card["name"].casefold())
     response = _json({"cards": cards})
     response.headers["Cache-Control"] = "no-store"
