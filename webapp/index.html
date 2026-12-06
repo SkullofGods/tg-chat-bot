@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  Мини-приложение казино «Золотой казан» — одним файлом: разметка, стили и скрипт.
+  Разметка, игровые стили и скрипт казино. Оформление залов и иллюстрации лежат в casino-art/.
   Отдельного .js-файла нарочно нет: bothost, увидев .js в репозитории, начинает запускать проект как Node.js.
 -->
 <html lang="ru">
@@ -8,7 +8,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0a0f0c">
+  <meta name="theme-color" content="#15141b">
   <title>Золотой казан</title>
   <script>
     // У кнопки персонажей тот же адрес мини-приложения. Передаём странице данные запуска Telegram.
@@ -2941,13 +2941,14 @@ body.dead::after {
   .brand span:last-child { display: none; }
 }
   </style>
+  <link rel="stylesheet" href="./casino-art/casino.css">
 </head>
 <body>
   <div class="app" id="app">
     <header class="topbar">
-      <div class="brand"><span class="brand-icon" aria-hidden="true">🍲</span><span>Золотой казан</span></div>
+      <div class="brand"><span class="brand-icon" aria-hidden="true"><i class="ki spade"></i></span><span>Золотой казан</span></div>
       <button class="sound-btn" id="sound-btn" type="button" aria-label="Звук">🔊</button>
-      <div class="wallet" id="wallet" aria-label="Баланс"><span aria-hidden="true">🪙</span><span id="balance">—</span></div>
+      <div class="wallet" id="wallet" aria-label="Баланс"><i class="ki money" aria-hidden="true"></i><span id="balance">—</span></div>
     </header>
 
     <div class="sound-panel" id="sound-panel" hidden>
@@ -2961,66 +2962,71 @@ body.dead::after {
     <div class="spam-banner" id="spam-banner" hidden>🔥 Спам-день! Русская рулетка перезаряжается за секунды — до 23:59</div>
 
     <main>
+      <button class="screen-back" id="screen-back" type="button" hidden><i class="ki previous" aria-hidden="true"></i><span></span></button>
       <!-- ─── Лобби ─── -->
       <section class="screen active" data-screen="lobby">
-        <div class="card hero">
-          <div class="hero-hello" id="hello">Открываем казино…</div>
-          <div class="hero-balance"><span id="hero-balance">—</span></div>
-          <div class="hero-sub"><span id="hero-currency">таджикоинов</span> · <span id="hero-place"></span></div>
+        <div class="lobby-welcome">
+          <div class="card hero">
+            <img class="host-portrait" src="./card-art/azart_smile.webp" alt="" fetchpriority="high">
+            <div class="hero-copy">
+              <div class="hero-hello" id="hello">Открываем казино…</div>
+              <h1>Игровой зал</h1>
+              <div class="hero-balance"><span id="hero-balance">—</span></div>
+              <div class="hero-sub"><span id="hero-currency">таджикоинов</span> · <span id="hero-place"></span></div>
+            </div>
+          </div>
+          <div class="lobby-actions">
+            <button class="card bonus" id="bonus-btn" type="button" disabled>
+              <span class="action-icon ki gift" aria-hidden="true"></span>
+              <span class="bonus-text">
+                <b id="bonus-title">Ежедневный бонус</b>
+                <small id="bonus-sub">150–400 таджикоинов раз в день</small>
+              </span>
+              <i class="ki next" aria-hidden="true"></i>
+            </button>
+            <button class="card shop-entry" type="button" data-go="shop">
+              <span class="action-icon ki bag" aria-hidden="true"></span>
+              <span class="bonus-text"><b>Лавка влияния</b><small>Тосты, звания и дождь монет</small></span>
+              <i class="ki next" aria-hidden="true"></i>
+            </button>
+          </div>
         </div>
-
         <div class="card tajik-banner" id="tajik-banner" hidden></div>
 
-        <button class="card bonus" id="bonus-btn" type="button" disabled>
-          <span class="bonus-icon" aria-hidden="true">🎁</span>
-          <span class="bonus-text">
-            <b id="bonus-title">Ежедневный бонус</b>
-            <small id="bonus-sub">150–400 таджикоинов раз в день</small>
-          </span>
-          <span class="bonus-arrow" aria-hidden="true">›</span>
-        </button>
-
-        <button class="card shop-entry" type="button" data-go="shop">
-          <span class="bonus-icon" aria-hidden="true">🛍</span>
-          <span class="bonus-text">
-            <b>Лавка влияния</b>
-            <small>Объявления, тосты, дождь из таджикоинов, звания</small>
-          </span>
-          <span class="bonus-arrow" aria-hidden="true">›</span>
-        </button>
-
+        <h2 class="section-title">Игры на ставки</h2>
         <div class="games">
-          <button class="game-tile blackjack wide" data-go="blackjack" type="button">
-            <span class="tile-icon">🃏</span><b>Блэкджек и шлюхи</b><small>«Построим своё казино — с блэкджеком и шлюхами!»</small>
+          <button class="game-tile blackjack" data-go="blackjack" type="button">
+            <img class="tile-art" src="./casino-art/cards.webp" alt=""><b>Блэкджек</b><small>Против дилера · 3:2</small>
           </button>
-          <button class="game-tile crash wide" data-go="crash" type="button">
-            <span class="tile-icon">🛩</span><b>Толян Эйр</b><small>общий рейс · выпрыгни, пока не упал</small>
+          <button class="game-tile crash" data-go="crash" type="button">
+            <img class="tile-art" src="./casino-art/airplane.webp" alt=""><b>Толян Эйр</b><small>Общий рейс</small>
           </button>
           <button class="game-tile roulette" data-go="roulette" type="button">
-            <span class="tile-icon">🎡</span><b>Рулетка</b><small>общий стол · до ×36</small>
+            <img class="tile-art" src="./casino-art/roulette.webp" alt=""><b>Рулетка</b><small>Общий стол · до ×36</small>
           </button>
           <button class="game-tile race" data-go="race" type="button">
-            <span class="tile-icon">🏇</span><b>Скачки</b><small>забег каждые 30 с</small>
+            <img class="tile-art" src="./casino-art/horse.webp" alt=""><b>Скачки</b><small>Забег каждые 30 с</small>
           </button>
           <button class="game-tile slots" data-go="slots" type="button">
-            <span class="tile-icon">🎰</span><b>Слоты</b><small id="slots-tile-sub">до ×1000 с Золотым казаном</small>
+            <img class="tile-art" src="./casino-art/slots.webp" alt=""><b>Слоты</b><small id="slots-tile-sub">Джекпот · до ×1000</small>
           </button>
           <button class="game-tile coin" data-go="coin" type="button">
-            <span class="tile-icon">🪙</span><b>Монетка</b><small>×2</small>
+            <img class="tile-art" src="./casino-art/coin.webp" alt=""><b>Монетка</b><small>Орёл или решка · ×2</small>
           </button>
           <button class="game-tile mines" data-go="mines" type="button">
-            <span class="tile-icon">💣</span><b>Мины</b><small>до ×1000</small>
+            <img class="tile-art" src="./casino-art/diamond.webp" alt=""><b>Мины</b><small>Найди алмазы · до ×1000</small>
           </button>
           <button class="game-tile rr" data-go="rr" type="button">
-            <span class="tile-icon">🔫</span><b>Русская рулетка</b><small>1 патрон из 6</small>
+            <img class="tile-art" src="./casino-art/cylinder.webp" alt=""><b>Русская рулетка</b><small>Один патрон из шести</small>
           </button>
         </div>
 
-        <h2 class="section-title">🏦 Форбс Таджикистана</h2>
+        <div class="lobby-news"><section><h2 class="section-title">Форбс Таджикистана</h2>
         <ol class="card top-list" id="top-list"></ol>
 
-        <h2 class="section-title">📰 Лента казино</h2>
+        </section><section><h2 class="section-title">Лента казино</h2>
         <ul class="card feed" id="feed"><li class="empty">Пока тихо. Сыграй первым!</li></ul>
+        </section></div>
 
         <div class="my-stats" id="my-stats"></div>
 
@@ -3060,6 +3066,7 @@ body.dead::after {
 
       <!-- ─── Рулетка ─── -->
       <section class="screen" data-screen="roulette">
+        <h1 class="room-title">Рулетка</h1>
         <div class="wheel-wrap">
           <svg class="wheel" viewBox="0 0 320 320" aria-label="Колесо рулетки">
             <defs>
@@ -3106,6 +3113,7 @@ body.dead::after {
 
       <!-- ─── Скачки ─── -->
       <section class="screen" data-screen="race">
+        <h1 class="room-title">Скачки</h1>
         <div class="track" id="track"></div>
         <div class="race-banner" id="race-banner"></div>
         <div class="table-status">
@@ -3127,7 +3135,7 @@ body.dead::after {
       <section class="screen" data-screen="slots">
         <div class="machine">
           <div class="machine-lights" aria-hidden="true"></div>
-          <div class="machine-title">ЗОЛОТОЙ КАЗАН</div>
+          <h1 class="machine-title">Слоты</h1>
           <div class="jackpot-line" id="jackpot-line">🍲 В казане <b id="jackpot-amount">…</b></div>
           <div class="reels" id="reels">
             <div class="reel"><div class="strip"></div></div>
@@ -3159,6 +3167,7 @@ body.dead::after {
 
       <!-- ─── Монетка ─── -->
       <section class="screen" data-screen="coin">
+        <h1 class="room-title">Монетка</h1>
         <div class="coin-stage">
           <div class="coin-toss" id="coin-toss">
             <div class="coin" id="coin">
@@ -3186,6 +3195,7 @@ body.dead::after {
 
       <!-- ─── Мины ─── -->
       <section class="screen" data-screen="mines">
+        <h1 class="room-title">Мины</h1>
         <div class="mines-head">
           <div class="mines-mult"><small>Множитель</small><b id="mines-mult">×1</b></div>
           <div class="mines-mult"><small>Следующий 💎</small><b id="mines-next">—</b></div>
@@ -3205,6 +3215,7 @@ body.dead::after {
 
       <!-- ─── Толян Эйр ─── -->
       <section class="screen" data-screen="crash">
+        <h1 class="room-title">Толян Эйр</h1>
         <div class="crash-sky" id="crash-sky">
           <svg class="crash-graph" viewBox="0 0 320 200" preserveAspectRatio="none" aria-hidden="true">
             <path id="crash-fill" d="" fill="rgba(245, 197, 66, 0.14)"/>
@@ -3238,6 +3249,7 @@ body.dead::after {
 
       <!-- ─── Русская рулетка ─── -->
       <section class="screen" data-screen="rr">
+        <h1 class="room-title">Русская рулетка</h1>
         <div class="rr-stage" id="rr-stage">
           <svg class="cylinder" viewBox="0 0 240 240" aria-label="Барабан револьвера">
             <defs>
@@ -3279,7 +3291,7 @@ body.dead::after {
       <!-- ─── Халтура ─── -->
       <section class="screen" data-screen="work">
         <div class="card work-hero">
-          <b>🧰 Халтура</b>
+          <b>Халтура</b>
           <p>Работа руками между ставками: платят за то, что успел сделать. У каждой свой перекур.</p>
           <div class="work-earned" id="work-earned"></div>
         </div>
@@ -3316,7 +3328,7 @@ body.dead::after {
       <!-- ─── Поиграть ─── -->
       <section class="screen" data-screen="arcade">
         <div class="card arcade-hero">
-          <b>🎮 Поиграть</b>
+          <b>Аркады</b>
           <p id="arcade-about">Те же руки, только без ставок: играем на рекорд.</p>
         </div>
         <div class="jobs" id="arcade-list"></div>
@@ -4030,7 +4042,7 @@ body.dead::after {
       <!-- ─── Лавка влияния ─── -->
       <section class="screen" data-screen="shop">
         <div class="card shop-hero">
-          <b>🛍 Лавка влияния</b>
+          <b>Лавка влияния</b>
           <p>Таджикоины на то, что видно в беседе. Всё, что уходит в беседу, подписано твоим именем. Не дошло до беседы — деньги вернутся.</p>
           <div class="shop-mine" id="shop-mine" hidden></div>
         </div>
@@ -4040,7 +4052,7 @@ body.dead::after {
       <!-- ─── Банк ─── -->
       <section class="screen" data-screen="bank">
         <div class="card bank-hero">
-          <div class="bank-title">🏦 Банк «Золотой казан»</div>
+          <div class="bank-title">Банк «Золотой казан»</div>
           <div class="bank-total"><span id="bank-total">0</span><small>во вкладах</small></div>
           <p>Положи таджикоины под процент. Когда срок выйдет, вклад с процентами сам вернётся в кошелёк. Забрать раньше можно, но без процентов.</p>
         </div>
@@ -4056,7 +4068,7 @@ body.dead::after {
       <!-- ─── Заработок ─── -->
       <section class="screen" data-screen="earn">
         <div class="card hub-hero">
-          <b>💼 Заработок</b>
+          <b>Заработок</b>
           <p>Всё, что приносит таджикоины без ставок: руки, проценты и награды за заслуги.</p>
         </div>
         <div class="hub">
@@ -4081,7 +4093,7 @@ body.dead::after {
       <!-- ─── Мультиплеер ─── -->
       <section class="screen" data-screen="multi">
         <div class="card hub-hero">
-          <b>👥 Мультиплеер</b>
+          <b>Мультиплеер</b>
           <p>Столы на несколько человек: играем друг с другом, а не с казино.</p>
         </div>
         <div id="multi-body"></div>
@@ -4090,7 +4102,7 @@ body.dead::after {
       <!-- ─── Ачивки ─── -->
       <section class="screen" data-screen="awards">
         <div class="card awards-hero">
-          <b>🏅 Ачивки</b>
+          <b>Ачивки</b>
           <p id="awards-sub">Загружаем…</p>
           <div class="awards-bar"><i id="awards-bar-fill"></i></div>
           <div class="awards-stats" id="awards-stats"></div>
@@ -4100,13 +4112,13 @@ body.dead::after {
     </main>
 
     <nav class="tabbar" aria-label="Разделы">
-      <button type="button" data-tab="lobby" class="active"><span>🎰</span><small>Казино</small></button>
-      <button type="button" data-tab="rr"><span>🔫</span><small>Русская</small></button>
-      <button type="button" data-tab="earn"><span>💼</span><small>Заработок</small></button>
-      <button type="button" data-tab="bum"><span>🧔</span><small>Толян</small></button>
-      <button type="button" data-tab="arcade"><span>🎮</span><small>Игры</small></button>
-      <button type="button" data-tab="walk"><span>🚶</span><small>Прогулка</small></button>
-      <button type="button" data-tab="multi"><span>👥</span><small>Мульти</small></button>
+      <button type="button" data-tab="lobby" class="active" aria-current="page"><i class="ki spade" aria-hidden="true"></i><small>Казино</small></button>
+      <button type="button" data-tab="rr" aria-label="Русская рулетка"><i class="ki target" aria-hidden="true"></i><small>Русская</small></button>
+      <button type="button" data-tab="earn"><i class="ki work" aria-hidden="true"></i><small>Заработок</small></button>
+      <button type="button" data-tab="bum"><i class="ki person" aria-hidden="true"></i><small>Толян</small></button>
+      <button type="button" data-tab="arcade"><i class="ki games-icon" aria-hidden="true"></i><small>Игры</small></button>
+      <button type="button" data-tab="walk"><i class="ki walk" aria-hidden="true"></i><small>Прогулка</small></button>
+      <button type="button" data-tab="multi" aria-label="Мультиплеер"><i class="ki group" aria-hidden="true"></i><small>Мульти</small></button>
     </nav>
   </div>
 
@@ -4222,8 +4234,8 @@ body.dead::after {
     const safe = (fn) => { try { fn(); } catch (error) { /* старый клиент Telegram */ } };
     safe(() => tg.ready());
     safe(() => tg.expand());
-    safe(() => tg.setHeaderColor("#0a0f0c"));
-    safe(() => tg.setBackgroundColor("#0a0f0c"));
+    safe(() => tg.setHeaderColor("#15141b"));
+    safe(() => tg.setBackgroundColor("#15141b"));
     safe(() => tg.disableVerticalSwipes && tg.disableVerticalSwipes());
     safe(() => tg.BackButton.onClick(() => go(PARENT[state.screen] || "lobby")));
   }
@@ -5516,7 +5528,16 @@ body.dead::after {
     state.screen = screen;
     $$(".screen").forEach((node) => node.classList.toggle("active", node.dataset.screen === screen));
     const tabKey = TAB_OF[screen] || screen;
-    $$(".tabbar button").forEach((node) => node.classList.toggle("active", node.dataset.tab === tabKey));
+    $$(".tabbar button").forEach((node) => {
+      const active = node.dataset.tab === tabKey;
+      node.classList.toggle("active", active);
+      if (active) node.setAttribute("aria-current", "page");
+      else node.removeAttribute("aria-current");
+    });
+    const back = $("#screen-back");
+    back.hidden = !PARENT[screen];
+    back.querySelector("span").textContent = PARENT[screen] === "earn" ? "К заработку" : "В игровой зал";
+    back.onclick = () => go(PARENT[screen]);
     window.scrollTo(0, 0);
     try {
       if (screen === "lobby") tg.BackButton.hide();

@@ -480,7 +480,7 @@ async def api_bank_withdraw(request: web.Request) -> web.Response:
 
 def build_app() -> web.Application:
     app = web.Application(middlewares=[_errors, _awards])
-    # Приложение — один файл: стили и скрипт внутри index.html (см. комментарий в нём)
+    # Игровая разметка и скрипт общие для обеих точек входа.
     index_html = (APP_DIR / "index.html").read_text(encoding="utf-8")
 
     async def index(_: web.Request) -> web.Response:
@@ -501,6 +501,7 @@ def build_app() -> web.Application:
         app.router.add_get(f"{prefix}/", index)
         app.router.add_get(f"{prefix}/cards", cards_page)
         app.router.add_static(f"{prefix}/card-art/", APP_DIR / "card-art")
+        app.router.add_static(f"{prefix}/casino-art/", APP_DIR / "casino-art")
         app.router.add_post(f"{prefix}/api/cards", api_cards)
         app.router.add_post(f"{prefix}/api/state", api_state)
         app.router.add_post(f"{prefix}/api/bonus", api_bonus)
