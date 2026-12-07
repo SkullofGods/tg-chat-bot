@@ -39,9 +39,6 @@ logger = logging.getLogger(__name__)
 
 APP_DIR = BASE_DIR / "webapp"
 INIT_DATA_MAX_AGE_SECONDS = 24 * 3600
-MEMBER_CACHE_SECONDS = 10 * 60
-
-_member_checked: dict[tuple[int, int], float] = {}
 _runner: web.AppRunner | None = None
 
 
@@ -69,6 +66,8 @@ def _chat_from_start_param(start_param: str | None) -> int:
         chat_id = -int(start_param[1:])
         if chat_id in known:
             return chat_id
+        raise engine.GameError("Ссылка ведёт в неизвестную боту беседу. Отправь /casino в своей группе "
+                               "и нажми кнопку под ответом бота.", 403)
     main_chat = db.get_main_chat()
     if main_chat is None:
         raise engine.GameError("Бот ещё не знает ни одной беседы", 404)
@@ -109,12 +108,15 @@ async def _player(request: web.Request) -> tuple[int, int]:
         request["cards"] = True
     else:
         chat_id = _chat_from_start_param(start_param)
-    key = (chat_id, user_id)
-    if time.monotonic() - _member_checked.get(key, -MEMBER_CACHE_SECONDS) >= MEMBER_CACHE_SECONDS:
-        if db.member_status(chat_id, user_id) is not True and await members.check_member(chat_id, user_id) is not True:
-            raise engine.GameError("Казино только для участников беседы 🙅", 403)
-        _member_checked[key] = time.monotonic()
-    request["player"] = key
+    if db.member_status(chat_id, user_id) is not True:
+        status = await members.check_member(chat_id, user_id)
+        if status is not True and db.member_status(chat_id, user_id) is not True:
+            if status is None:
+                raise engine.GameError("Telegram не смог подтвердить участие. Отправь /casino от своего имени "
+                                       "в беседе и нажми кнопку под ответом бота.", 503)
+            raise engine.GameError("Telegram сообщил, что тебя нет в этой беседе. Если ты уже в ней, "
+                                   "отправь там /casino от своего имени и открой новую кнопку.", 403)
+    request["player"] = (chat_id, user_id)
     return chat_id, user_id
 
 

@@ -5468,7 +5468,7 @@ body.dead::after {
   }
 
   function showError(error) {
-    if (error.status === 401 || error.status === 403) {
+    if (error.status === 401 || error.status === 403 || error.status === 503) {
       $("#gate-text").textContent = error.message;
       $("#gate-hint").hidden = error.status !== 401;
       $("#gate").hidden = false;
@@ -5635,6 +5635,7 @@ body.dead::after {
   }
 
   function renderState(data) {
+    $("#gate").hidden = true;
     state.minBet = data.min_bet;
     const firstLoad = !state.loaded;
     state.loaded = true;
@@ -5711,7 +5712,7 @@ body.dead::after {
     if (!refreshing) {
       refreshing = api("state")
         .then(renderState)
-        .catch((error) => { if (!state.loaded || error.status === 401 || error.status === 403) showError(error); })
+        .catch((error) => { if (!state.loaded || [401, 403, 503].includes(error.status)) showError(error); })
         .finally(() => { refreshing = null; });
     }
     return refreshing;

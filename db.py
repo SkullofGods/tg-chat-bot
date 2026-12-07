@@ -772,10 +772,14 @@ class Database:
 
     def member_status(self, chat_id: int, user_id: int) -> Optional[bool]:
         """True — в беседе, False — ушёл, None — бот о таком не знает."""
+        record = self.membership_record(chat_id, user_id)
+        return record[0] if record else None
+
+    def membership_record(self, chat_id: int, user_id: int) -> tuple[bool, str | None] | None:
         row = self.conn.execute(
-            "SELECT is_member FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, user_id)
+            "SELECT is_member, checked_at FROM chat_members WHERE chat_id = ? AND user_id = ?", (chat_id, user_id)
         ).fetchone()
-        return None if row is None else bool(row["is_member"])
+        return (bool(row["is_member"]), row["checked_at"]) if row else None
 
     def get_member_rows(self, chat_id: int) -> list[dict]:
         rows = self.conn.execute(

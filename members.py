@@ -55,9 +55,9 @@ def remember_user(user: User):
         _user_cache[user.id] = data
 
 
-def remember_member(chat_id: int, user_id: int):
-    if (chat_id, user_id) not in _member_cache:
-        db.set_member(chat_id, user_id, True)
+def remember_member(chat_id: int, user_id: int, *, checked: bool = False):
+    if checked or (chat_id, user_id) not in _member_cache:
+        db.set_member(chat_id, user_id, True, checked=checked)
         db.remember_member_since(chat_id, user_id, datetime.now(LOCAL_TZ).date().isoformat())  # для круглых дат
         _member_cache.add((chat_id, user_id))
 
@@ -156,6 +156,7 @@ async def _can_verify_members(chat_id: int) -> bool:
 
 async def check_member(chat_id: int, user_id: int, *, as_admin: bool = False) -> bool | None:
     """Спрашивает у Telegram, состоит ли человек в чате. None — узнать не получилось."""
+    before = db.membership_record(chat_id, user_id)
     try:
         member = await bot.get_chat_member(chat_id, user_id)
     except TelegramRetryAfter as e:
@@ -172,13 +173,17 @@ async def check_member(chat_id: int, user_id: int, *, as_admin: bool = False) ->
     present = member.status in _PRESENT_STATUSES or (
         isinstance(member, ChatMemberRestricted) and member.is_member
     )
+    if not present and not as_admin and not await _can_verify_members(chat_id):
+        return None
+    # Пока Telegram отвечал, могло прийти сообщение участника или событие выхода.
+    current = db.membership_record(chat_id, user_id)
+    if current != before:
+        return current[0] if current else None
     if present:
         db.set_member(chat_id, user_id, True, checked=True)
         _member_cache.add((chat_id, user_id))
-    elif as_admin or await _can_verify_members(chat_id):
-        forget_member(chat_id, user_id)
     else:
-        return None
+        forget_member(chat_id, user_id)
     return present
 
 

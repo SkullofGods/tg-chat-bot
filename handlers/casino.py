@@ -81,6 +81,8 @@ async def cmd_casino(message: Message):
     if message.chat.type == "private":
         button = InlineKeyboardButton(text=texts.CASINO_BUTTON, web_app=WebAppInfo(url=f"{WEBAPP_URL}/"))
     else:  # в беседах кнопки web_app запрещены — открываем по ссылке, в ней же передаём, какая это беседа
+        if members.is_group(message.chat) and message.from_user and not message.from_user.is_bot and not message.sender_chat:
+            members.remember_member(message.chat.id, message.from_user.id, checked=True)
         me = await bot.me()
         button = InlineKeyboardButton(text=texts.CASINO_BUTTON, url=webserver.app_link(me.username, message.chat.id))
     await message.reply(texts.CASINO_TEXT, reply_markup=InlineKeyboardMarkup(inline_keyboard=[[button]]))
